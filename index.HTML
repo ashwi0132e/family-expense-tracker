@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Family Expense Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+    input, select, button {
+      margin: 5px;
+      padding: 8px;
+    }
+    h2, h3 {
+      color: #333;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+    li {
+      margin: 5px 0;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HTML UI from CodePen -->
+  <div id="name-entry">
+    <h2>Enter Your Name</h2>
+    <input type="text" id="personName" placeholder="Your Name" />
+    <button id="submitNameBtn">Enter</button>
+  </div>
+
+  <div id="expense-entry" style="display: none;">
+    <h2>Add Expense</h2>
+    <input type="number" id="expenseAmount" placeholder="Amount" />
+    <input type="text" id="expenseItem" placeholder="Item Name" />
+    <select id="itemGroup">
+      <option value="cinema">Cinema</option>
+      <option value="transportation">Transportation</option>
+      <option value="healthy food">Healthy Food</option>
+      <option value="fried food">Fried Food</option>
+      <option value="ice cream">Ice Cream</option>
+      <option value="others">Others</option>
+    </select>
+    <button id="addExpenseBtn">Add Expense</button>
+  </div>
+
+  <div id="summary" style="display: none;">
+    <h2>Monthly Summary for <span id="currentUser"></span></h2>
+    <canvas id="expenseChart"></canvas>
+    <h3>Most Spent On: <span id="topCategory"></span></h3>
+    <ul id="topItemsList"></ul>
+    <h3>All Expenses:</h3>
+    <ul id="allExpensesList"></ul>
+  </div>
+
+  <div id="highestSpenderSection" style="display: none;">
+    <h2>🏆 Highest Spender This Month: <span id="highestSpender"></span></h2>
+  </div>
+
+  <!-- JavaScript logic -->
+  <script>
+    let allExpenses = {};
+    let currentUser = '';
+
+    document.getElementById('submitNameBtn').addEventListener('click', function () {
+      const name = document.getElementById('personName').value.trim();
+      if (name === '') return;
+      
+      currentUser = name;
+      if (!allExpenses[name]) {
+        allExpenses[name] = [];
+      }
+
+      document.getElementById('name-entry').style.display = 'none';
+      document.getElementById('expense-entry').style.display = 'block';
+      document.getElementById('summary').style.display = 'block';
+      document.getElementById('currentUser').innerText = name;
+
+      updateSummary();
+    });
+
+    document.getElementById('addExpenseBtn').addEventListener('click', function () {
+      const amount = parseFloat(document.getElementById('expenseAmount').value);
+      const item = document.getElementById('expenseItem').value.trim();
+      const group = document.getElementById('itemGroup').value;
+
+      if (isNaN(amount) || item === '') return;
+
+      const expense = {
+        amount,
+        item,
+        group,
+        date: new Date()
+      };
+
+      allExpenses[currentUser].push(expense);
+
+      updateSummary();
+    });
+
+    function updateSummary() {
+      const userExpenses = allExpenses[currentUser];
+
+      const allList = document.getElementById('allExpensesList');
+      allList.innerHTML = '';
+      userExpenses.forEach(e => {
+        const li = document.createElement('li');
+        li.textContent = `${e.item} (${e.group}) - $${e.amount.toFixed(2)}`;
+        allList.appendChild(li);
+      });
+
+      const groupTotals = {};
+      userExpenses.forEach(e => {
+        if (!groupTotals[e.group]) {
+          groupTotals[e.group] = { total: 0, items: [] };
+        }
+        groupTotals[e.group].total += e.amount;
+        groupTotals[e.group].items.push(e);
+      });
+
+      let top = { group: '', total: 0 };
+      for (let group in groupTotals) {
+        if (groupTotals[group].total > top.total) {
+          top = { group, total: groupTotals[group].total };
+        }
+      }
+
+      document.getElementById('topCategory').textContent = `${top.group} ($${top.total.toFixed(2)})`;
+
+      const topItems = document.getElementById('topItemsList');
+      topItems.innerHTML = '';
+      if (groupTotals[top.group]) {
+        groupTotals[top.group].items.forEach(e => {
+          const li = document.createElement('li');
+          li.textContent = `${e.item} - $${e.amount.toFixed(2)}`;
+          topItems.appendChild(li);
+        });
+      }
+
+      updateChart(groupTotals);
+
+      let topSpender = { name: '', total: 0 };
+      for (let name in allExpenses) {
+        const total = allExpenses[name].reduce((sum, e) => sum + e.amount, 0);
+        if (total > topSpender.total) {
+          topSpender = { name, total };
+        }
+      }
+
+      document.getElementById('highestSpenderSection').style.display = 'block';
+      document.getElementById('highestSpender').textContent = `${topSpender.name} - $${topSpender.total.toFixed(2)}`;
+    }
+
+    let chart;
+    function updateChart(groupTotals) {
+      const ctx = document.getElementById('expenseChart').getContext('2d');
+      const labels = Object.keys(groupTotals);
+      const data = Object.values(groupTotals).map(g => g.total);
+
+      if (chart) chart.destroy();
+
+      chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Expenses by Category',
+            data,
+            backgroundColor: '#4CAF50'
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
